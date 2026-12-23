@@ -1,5 +1,4 @@
-import { existsSync } from "node:fs";
-import { realpath, rm } from "node:fs/promises";
+import { lstat, realpath, rm } from "node:fs/promises";
 import nodePath from "node:path";
 
 const isOutside = function isOutside(rel: string): boolean {
@@ -39,8 +38,17 @@ export const removeUnderDest = async function removeUnderDest(
   destRoot: string,
   abs: string
 ): Promise<void> {
-  if (!existsSync(abs)) {
-    return;
+  try {
+    await lstat(abs);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error.code === "ENOENT" || error.code === "ENOTDIR")
+    ) {
+      return;
+    }
+    throw error;
   }
   const realParent = await realpath(nodePath.dirname(abs));
   if (isOutside(nodePath.relative(destRoot, realParent))) {
